@@ -1,0 +1,39 @@
+#!/bin/bash
+# Linux shim for xTool Studio's algo-server: runs the Windows build under Wine on a
+# local TCP port and bridges the Unix socket the app expects to it.
+DIR="$(dirname "$(readlink -f "$0")")"
+export WINEPREFIX="${XTOOL_WINEPREFIX:-$HOME/.local/share/xtool-studio/wineprefix}"
+export WINEDEBUG="${WINEDEBUG:--all}"
+export WINEDLLOVERRIDES="${WINEDLLOVERRIDES:-mscoree,mshtml=}"
+WINE="${XTOOL_WINE:-$(command -v wine || command -v wine64)}"
+if [ -z "$WINE" ]; then
+  echo "algo-server: wine not found" >&2
+  exit 127
+fi
+
+SOCK="$ALGO_SERVER_ENDPOINT"
+PORT="$(python3 -I -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1])')"
+unset ALGO_SERVER_ENDPOINT
+export ALGO_SERVER_HOST=127.0.0.1 ALGO_SERVER_PORT="$PORT"
+
+[ -d "$WINEPREFIX" ] || "$WINE" wineboot -i >/dev/null 2>&1
+winpath() { "$WINE" winepath -w "$1" 2>/dev/null | tr -d '\r'; }
+[ -n "$ALGO_SERVER_PLUGIN_DIR" ] && export ALGO_SERVER_PLUGIN_DIR="$(winpath "$ALGO_SERVER_PLUGIN_DIR")"
+[ -n "$ALGO_SERVER_LOG_PATH" ] && export ALGO_SERVER_LOG_PATH="$(winpath "$ALGO_SERVER_LOG_PATH")"
+
+cleanup() {
+  kill "$BRIDGE" "$SERVER" 2>/dev/null
+  # stop the Windows process tree inside our dedicated prefix
+  "$WINE" taskkill /F /IM algo-server-win32-x64.exe >/dev/null 2>&1
+  rm -f "$SOCK"
+}
+trap 'cleanup; exit 0' TERM INT HUP
+
+"$WINE" "$DIR/algo-server-win32-x64.exe" &
+SERVER=$!
+python3 -I "$DIR/sockbridge.py" "$SOCK" 127.0.0.1 "$PORT" &
+BRIDGE=$!
+wait "$SERVER"
+RC=$?
+cleanup
+exit $RC

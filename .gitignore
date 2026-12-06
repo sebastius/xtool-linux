@@ -1,0 +1,5 @@
+# Never commit xTool's own software
+*.exe
+*.7z
+*.asar
+*.dll

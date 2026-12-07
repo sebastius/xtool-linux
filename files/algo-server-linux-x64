@@ -16,7 +16,11 @@ PORT="$(python3 -I -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));p
 unset ALGO_SERVER_ENDPOINT
 export ALGO_SERVER_HOST=127.0.0.1 ALGO_SERVER_PORT="$PORT"
 
-[ -d "$WINEPREFIX" ] || "$WINE" wineboot -i >/dev/null 2>&1
+if [ ! -d "$WINEPREFIX" ]; then
+  "$WINE" wineboot -i >/dev/null 2>&1
+  # a crashing algorithm worker must fail quietly (HTTP 500), not open the winedbg dialog
+  "$WINE" reg add 'HKCU\Software\Wine\WineDbg' /v ShowCrashDialog /t REG_DWORD /d 0 /f >/dev/null 2>&1
+fi
 winpath() { "$WINE" winepath -w "$1" 2>/dev/null | tr -d '\r'; }
 [ -n "$ALGO_SERVER_PLUGIN_DIR" ] && export ALGO_SERVER_PLUGIN_DIR="$(winpath "$ALGO_SERVER_PLUGIN_DIR")"
 [ -n "$ALGO_SERVER_LOG_PATH" ] && export ALGO_SERVER_LOG_PATH="$(winpath "$ALGO_SERVER_LOG_PATH")"

@@ -3,3 +3,5 @@
 *.7z
 *.asar
 *.dll
+f2sim-out/
+__pycache__/

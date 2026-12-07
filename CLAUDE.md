@@ -13,6 +13,7 @@ Lees eerst `FINDINGS.md`: daar staat hoe de app in elkaar zit en waarom elke aan
 - `files/system-rs-linux.js`: JS-vervanger voor de Windows-only native module `@atomm-studio/system-rs`
 - `files/algo-server-linux-x64` en `files/sockbridge.py`: draaien de Windows-algo-server onder Wine, achter de Unix-socket die de app verwacht
 - `files/ico2png.py`: zet het icoon om
+- `simulator/`: nagebootste F2 Ultra (protocol V1) om de app zonder machine te testen; zie `simulator/README.md`
 
 ## Werkafspraken
 
@@ -49,8 +50,20 @@ curl --unix-socket /tmp/as.sock http://x/api/v1/health     # {"status":"ok",...}
    en kies dan: een npm-prebuild ophalen (zoals `usb`) of een JS-shim schrijven (zoals `system-rs`).
 4. Werk de geteste versie bij in `FINDINGS.md` en `README.md`.
 
+## Simulator testen
+
+```bash
+python3 simulator/f2sim.py --auto-start 5 --out /tmp/f2sim-out &
+xtool-studio > /tmp/xtool.log 2>&1     # IP-verbinding 127.0.0.2 → ontwerp → Start
+```
+Kijk in de simulatoruitvoer naar `(UNHANDLED)`: dat zijn verzoeken die de simulator nog niet kent. De verwachte
+antwoordvorm vind je in `exts.zip` → `GS004-CLASS-4/index.js` (zoek op het pad), met `transformResult`.
+
 ## Openstaand werk (goede volgende opdrachten)
 
+- Simulator: protocol V2 (`wss://:28900`, koppelen), framing (kader lopen), batch en firmware-update nabootsen.
+- Simulator: formaat van de kalibratiebestanden uitzoeken (door `GS004CorrectImageSync`/`GS004MeasureLocalSync`
+  via de algo-server te testen), zodat de camera en hoogtemeting ook werken.
 - Testen op Debian 12/13, Linux Mint en Arch; installatie-instructies per distro bijwerken.
 - Een opdracht echt naar een machine sturen via wifi testen.
 - USB-verbinding (netwerk-over-USB, `201.234.x` / `172.25.x`) onderzoeken: welke host-IP verwacht de app op Linux?

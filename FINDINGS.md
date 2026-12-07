@@ -71,6 +71,22 @@ en wat er nodig was om hem op Linux te laten draaien.
 - Onschuldige meldingen in het log die niet met Linux te maken hebben: `aiAgentAction:getRuntimeContext not found`,
   Google One Tap/FedCM en `Failed to check driver status: adapter is empty` (een Windows-drivercheck).
 
+## Communicatie met de machine (F2 Ultra), zie ook `simulator/`
+
+- Machines zoeken: de app scant het lokale /24-netwerk op poort 8080 (`/system?action=version` en `version_v2`)
+  en luistert naar versleutelde multicast. Zijn eigen IP-adres slaat hij over. Handmatig kan via **IP-verbinding**.
+- Protocol V1: HTTP-REST op 8080, een WebSocket op 8081 (`ping`/`pong` en statusberichten) en een camera op 8329.
+  Protocol V2 (wat echte F2 Ultra's volgens xTool gebruiken): `wss://…:28900`, met koppelen en cloud-tokens.
+- Het model wordt herkend aan de firmwareversie `V<xx>.<versionId>.<xxx>`; de F2 Ultra heeft versionId 54.
+- Een opdracht is een tar-archief `xtool.xf` met `motion.gcode`, `border.gcode`, `description.json` en `preview.jpg`.
+  De G-code gebruikt mm, met de oorsprong linksboven en Y naar beneden; commentaar staat achter `#`.
+- Vóór het starten controleert de app de bewerkingshoogte: de Z van de laserkop moet gelijk zijn aan materiaaldikte + 6 mm
+  (±0,5). Anders volgt een automatische meting (camera + IR-laser + fabriekskalibratie).
+- De app bevat zelf een mock-machineconsole (`apps/device-mock-console`, alleen in debugmodus) en per extensie
+  een mock-profiel. Die nemen het netwerkverkeer niet mee.
+- Als een rekenproces van de algo-server crasht, geeft de server HTTP 500 terug. Wine zou er een crashvenster bij tonen,
+  maar `install.sh` zet dat uit (`HKCU\Software\Wine\WineDbg\ShowCrashDialog=0`).
+
 ## Fouten zoeken
 
 ```bash

@@ -198,6 +198,11 @@ if [ -n "$WINE" ] && [ ! -d "$PREFIX/wineprefix" ]; then
   WINEPREFIX="$PREFIX/wineprefix" WINEDEBUG=-all WINEDLLOVERRIDES="mscoree,mshtml=" \
     "$WINE" wineboot -i >/dev/null 2>&1 || warn "wineboot failed; it will be retried on first use"
 fi
+# A crashing algorithm worker must fail quietly (the server reports HTTP 500), not pop up winedbg
+if [ -n "$WINE" ] && [ -d "$PREFIX/wineprefix" ]; then
+  WINEPREFIX="$PREFIX/wineprefix" WINEDEBUG=-all \
+    "$WINE" reg add 'HKCU\Software\Wine\WineDbg' /v ShowCrashDialog /t REG_DWORD /d 0 /f >/dev/null 2>&1 || true
+fi
 
 # serial port access hint
 if ! id -nG | grep -qwE 'dialout|uucp'; then

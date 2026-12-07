@@ -51,6 +51,7 @@ xTool Studio is een Electron-app waarvan de code Linux al ondersteunt. Het scrip
 ## Meer informatie
 
 - [FINDINGS.md](FINDINGS.md): technische bevindingen; hoe de installer en de app in elkaar zitten
+- [simulator/](simulator/README.md): nagebootste **F2 Ultra** om xTool Studio zonder machine te testen
 - [CLAUDE.md](CLAUDE.md): instructies om met [Claude Code](https://claude.com/claude-code) verder te werken
   (open de map in Claude Code en vraag bijvoorbeeld *"test dit op Arch"* of *"maak het werkend met xTool Studio 1.12"*)
 

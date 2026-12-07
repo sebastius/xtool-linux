@@ -13,12 +13,12 @@ Lees eerst `FINDINGS.md`: daar staat hoe de app in elkaar zit en waarom elke aan
 - `files/system-rs-linux.js`: JS-vervanger voor de Windows-only native module `@atomm-studio/system-rs`
 - `files/algo-server-linux-x64` en `files/sockbridge.py`: draaien de Windows-algo-server onder Wine, achter de Unix-socket die de app verwacht
 - `files/ico2png.py`: zet het icoon om
-- `simulator/`: nagebootste F2 Ultra (protocol V1) om de app zonder machine te testen; zie `simulator/README.md`
+- `simulator/`: nagebootste F2 Ultra (protocol V2 en V1) om de app zonder machine te testen; zie `simulator/README.md`
 
 ## Werkafspraken
 
 - Zet **nooit** bestanden of binaries van xTool (de `.exe`, uitgepakte app, DLL's) in deze repo: alleen eigen scripts.
-- Alleen de Python-standaardbibliotheek en standaard-CLI-tools (bash, curl, unzip, tar, optioneel 7z, wine).
+- Alleen de Python-standaardbibliotheek en standaard-CLI-tools (bash, curl, unzip, tar, openssl, optioneel 7z, wine).
   Geen pip of npm nodig voor de gebruiker.
 - Root is niet nodig: alles gaat naar `~/.local`. Ondersteunde distro's: Debian, Ubuntu, Linux Mint, Arch (en afgeleiden).
 - Draai Python-scripts op onvertrouwde invoer met `python3 -I`.
@@ -61,7 +61,7 @@ antwoordvorm vind je in `exts.zip` → `GS004-CLASS-4/index.js` (zoek op het pad
 
 ## Openstaand werk (goede volgende opdrachten)
 
-- Simulator: protocol V2 (`wss://:28900`, koppelen), framing (kader lopen), batch en firmware-update nabootsen.
+- Simulator: V2 vergelijken met een echte F2 Ultra; framing (kader lopen), batch, firmware-update en live camera (`media_stream`) nabootsen.
 - Simulator: formaat van de kalibratiebestanden uitzoeken (door `GS004CorrectImageSync`/`GS004MeasureLocalSync`
   via de algo-server te testen), zodat de camera en hoogtemeting ook werken.
 - Testen op Debian 12/13, Linux Mint en Arch; installatie-instructies per distro bijwerken.

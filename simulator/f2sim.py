@@ -1,9 +1,14 @@
 #!/usr/bin/env python3
-"""xTool F2 Ultra simulator (protocol V1) for testing xTool Studio without a machine.
+"""xTool F2 Ultra simulator for testing xTool Studio without a machine.
 
 Speaks the machine's local network API as xTool Studio uses it:
-  * HTTP  :8080  REST API (/system, /device, /processing, /config, /peripheral, ...)
+  protocol V2 (default, what current firmware uses; see f2sim_v2.py):
+  * UDP   :25353/:25454  encrypted discovery
+  * WSS   :28900  framed JSON commands, file transfer, pairing
+  protocol V1 (legacy, --protocol v1):
   * WS    :8081  status channel ("ping"/"pong" heartbeat, STATUS_CONTROLLER frames)
+  always:
+  * HTTP  :8080  REST API (/system, /device, /processing, ...); V2 also reads /system?action=version_v2 here
   * HTTP  :8329  camera (/snap returns a test image)
 
 Uploaded jobs are saved to the output directory and drawn as SVG.
@@ -62,6 +67,9 @@ class Machine:
         log('ws', '->', data)
         for c in list(self.ws_clients):
             c.send_text(data)
+        if 'v2' in self.args.protocol:
+            import f2sim_v2
+            f2sim_v2.push(frame)
 
     def status_frame(self, typ, level=None, module=STATUS_CONTROLLER, info='working'):
         f = {'module': module, 'type': typ, 'info': info}
@@ -566,6 +574,7 @@ HELP = """commands:
   usbkey on | usbkey off        insert/remove the safety key
   estop on | estop off          emergency stop
   z <mm> | z none               set the laser head height (thickness + 6 = in focus)
+  pair                          press the button on the machine to accept pairing (V2, --pairing button)
   status                        show machine state
   send <json>                   push a raw frame on the WebSocket
   quit"""
@@ -595,6 +604,9 @@ def console(m):
                 log('dev', f'laser head Z -> {m.focus_z}')
             except ValueError:
                 print('usage: z <mm> | z none')
+        elif c == 'pair':
+            import f2sim_v2
+            f2sim_v2.press_button()
         elif c == 'status':
             print(json.dumps({'mode': m.mode, 'progress': m.progress, 'job': m.job, 'paused': m.paused,
                               'cover_open': m.cover_open, 'focus_z': m.focus_z, 'usb_key': m.usb_key, 'estop': m.estop,
@@ -608,7 +620,7 @@ def console(m):
 
 def main():
     global MACHINE, LOG_FILE
-    ap = argparse.ArgumentParser(description='xTool F2 Ultra simulator (V1 protocol)')
+    ap = argparse.ArgumentParser(description='xTool F2 Ultra simulator')
     ap.add_argument('--host', default='127.0.0.2', help='address to listen on (default 127.0.0.2)')
     ap.add_argument('--out', default='f2sim-out', help='directory for uploaded jobs and drawings')
     ap.add_argument('--sn', default='SIMGS004C4000000001', help='serial number to report')
@@ -618,6 +630,10 @@ def main():
     ap.add_argument('--auto-start', type=float, metavar='SEC',
                     help='press the start button automatically SEC seconds after an upload')
     ap.add_argument('--job-seconds', type=float, default=20, help='max simulated job duration')
+    ap.add_argument('--protocol', choices=('v2', 'v1', 'both'), default='v2',
+                    help='machine protocol: v2 (current firmware, default), v1 (legacy) or both')
+    ap.add_argument('--pairing', choices=('auto', 'button'), default='auto',
+                    help="V2 pairing: accept at once, or wait for 'pair' in the console (like the real button)")
     ap.add_argument('--no-console', action='store_true', help='do not read commands from stdin')
     ap.add_argument('-v', '--verbose', action='store_true', help='also log polling and heartbeats')
     args = ap.parse_args()
@@ -626,16 +642,25 @@ def main():
     LOG_FILE = open(os.path.join(args.out, 'f2sim.log'), 'a', encoding='utf-8')
     MACHINE = Machine(args)
 
+    servers, ports = [], ['camera 8329']
     try:
-        api = ThreadingHTTPServer((args.host, 8080), ApiHandler)
-        cam = ThreadingHTTPServer((args.host, 8329), CameraHandler)
+        servers.append(ThreadingHTTPServer((args.host, 8329), CameraHandler))
+        # HTTP 8080 is also used by V2: the app reads /system?action=version_v2 there
+        servers.append(ThreadingHTTPServer((args.host, 8080), ApiHandler))
+        ports.insert(0, 'HTTP 8080')
+        if args.protocol in ('v1', 'both'):
+            threading.Thread(target=ws_server, args=(args.host, 8081), daemon=True).start()
+            ports.insert(0, 'V1: WebSocket 8081')
     except OSError as e:
         sys.exit(f'cannot listen on {args.host}: {e}')
-    for target in (api.serve_forever, cam.serve_forever):
-        threading.Thread(target=target, daemon=True).start()
-    threading.Thread(target=ws_server, args=(args.host, 8081), daemon=True).start()
+    for srv in servers:
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+    if args.protocol in ('v2', 'both'):
+        import f2sim_v2
+        f2sim_v2.start(sys.modules[__name__], MACHINE, args)
+        ports.insert(0, f'V2: UDP {"/".join(map(str, f2sim_v2.UDP_PORTS))} + WSS {f2sim_v2.WSS_PORT}')
     log('sim', f'F2 Ultra simulator "{args.name}" (SN {args.sn}, firmware {args.firmware})')
-    log('sim', f'listening on {args.host}: HTTP 8080, WebSocket 8081, camera 8329; output in {args.out}')
+    log('sim', f'listening on {args.host}: {", ".join(ports)}; output in {args.out}')
     log('sim', f'xTool Studio: connect device -> IP connection -> {args.host}')
     if args.no_console or not sys.stdin.isatty():
         while True:

@@ -76,7 +76,11 @@ en wat er nodig was om hem op Linux te laten draaien.
 - Machines zoeken: de app scant het lokale /24-netwerk op poort 8080 (`/system?action=version` en `version_v2`)
   en luistert naar versleutelde multicast. Zijn eigen IP-adres slaat hij over. Handmatig kan via **IP-verbinding**.
 - Protocol V1: HTTP-REST op 8080, een WebSocket op 8081 (`ping`/`pong` en statusberichten) en een camera op 8329.
-  Protocol V2 (wat echte F2 Ultra's volgens xTool gebruiken): `wss://…:28900`, met koppelen en cloud-tokens.
+  Protocol V2 (huidige firmware): versleutelde UDP-ontdekking (25353/25454), `wss://…:28900` met binaire frames
+  (`BA BE`-kop, CRC16), JSON-verzoeken op `/v1/...`, koppelen via `/v1/user/parity` en een bestandsoverdracht
+  die de machine aanstuurt. Volledige beschrijving in `simulator/f2sim_v2.py` en `simulator/README.md`.
+- Bij IP-verbinding probeert de app eerst V2 (UDP-unicast naar het IP), en valt anders terug op V1.
+- Apparaten worden onthouden in IndexedDB `connect-db` → `UseRecords` (per serienummer en protocolversie).
 - Het model wordt herkend aan de firmwareversie `V<xx>.<versionId>.<xxx>`; de F2 Ultra heeft versionId 54.
 - Een opdracht is een tar-archief `xtool.xf` met `motion.gcode`, `border.gcode`, `description.json` en `preview.jpg`.
   De G-code gebruikt mm, met de oorsprong linksboven en Y naar beneden; commentaar staat achter `#`.
